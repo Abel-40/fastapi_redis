@@ -12,10 +12,10 @@ services:
       - .:/FASTAPI_REDIS_PROJECT
     healthcheck:
       test: ["CMD", "python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 1m30s
-      timeout: 30s
+      interval: 5s
+      timeout: 3s
       retries: 5
-      start_period: 30s
+      start_period: 5s
     env_file:
       - .env
     depends_on:
@@ -30,11 +30,23 @@ services:
       - POSTGRES_PASSWORD=${DB_PASSWORD}
     volumes:
       - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     
   redis:
     image: redis:7.4-alpine
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data

@@ -18,3 +18,8 @@ settings = Settings()
 
 engine = create_async_engine(url=settings.DB_URL,echo=True,pool_size=10,max_overflow=5)
 AsyncLocalSession = async_sessionmaker(bind=engine,expire_on_commit=False,autoflush=False)
+
+
+async def get_db():
+ async with AsyncLocalSession() as session:
+   yield session
