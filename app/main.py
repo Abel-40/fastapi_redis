@@ -103,3 +103,5 @@ async def process_task(request:Request):
   await request.app.state.redis.hset(f"task:{task['task_id']}",mapping={"status":"completed","result":"processed successfully"})
   
   return {"processed": task["task_id"]}
+
+

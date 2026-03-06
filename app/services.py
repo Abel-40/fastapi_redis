@@ -61,42 +61,54 @@ def response_formatter(source:str,data:Any):
 
 
 
+# ✅ Lua script as a Python triple-quoted string
+RATE_LIMIT_SCRIPT = """
+local key = KEYS[1]
+local window_start = tonumber(ARGV[1])
+local limit = tonumber(ARGV[2])
+local now = tonumber(ARGV[3])
+local request_id = ARGV[4]
+local window = tonumber(ARGV[5])
 
+redis.call('ZREMRANGEBYSCORE', key, 0, window_start)
+local current_count = redis.call('ZCARD', key)
+if current_count >= limit then
+    return 0
+end
+redis.call('ZADD', key, now, request_id)
+redis.call('EXPIRE', key, window)
+return 1
+"""
 
 def rate_limit_dependency(window: int, limit: int):
-    """Factory function that creates a rate limiter dependency"""
+    """Factory function that creates an atomic rate limiter using Lua"""
     
     async def dependency(request: Request):
         client_ip = request.client.host
         key = f"throttle:{client_ip}"
         now = time.time()
         window_start = now - window
+        request_id = str(uuid4())
         
-        redis = request.app.state.redis
+        redis_client = request.app.state.redis
         
-        # Phase 1: Cleanup + Count
-        pipe = redis.pipeline()
-        pipe.zremrangebyscore(key, 0, window_start)
-        pipe.zcard(key)
-        results = await pipe.execute()
+        # Register script (uses EVALSHA under the hood)
+        script = redis_client.register_script(RATE_LIMIT_SCRIPT)
         
-        request_count = results[1]
+        # Execute atomically
+        result = await script(
+            keys=[key],
+            args=[window_start, limit, now, request_id, window]
+        )
         
-        if request_count >= limit:
-            # ⚠️ Raise HTTP exception when rate limited
+        if result == 0:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Rate limit exceeded. Try again later."
             )
         
-        # Phase 2: Add new request
-        pipe = redis.pipeline()
-        pipe.zadd(key, {str(uuid4()): now})
-        pipe.expire(key, window)
-        await pipe.execute()
-        
-        return True  # Allowed
+        return True
     
-    return dependency  # Return the callable, don't execute it
+    return dependency
 
 
