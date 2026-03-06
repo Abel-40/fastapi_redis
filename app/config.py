@@ -1,7 +1,7 @@
 from pydantic_settings import BaseSettings
 from pathlib import Path
 from sqlalchemy.ext.asyncio import create_async_engine,async_sessionmaker
-
+from pwdlib import PasswordHash
 BASE_DIR = Path(__file__).resolve().parents[1]
 class Settings(BaseSettings):
   DB_URL:str
@@ -23,3 +23,16 @@ AsyncLocalSession = async_sessionmaker(bind=engine,expire_on_commit=False,autofl
 async def get_db():
  async with AsyncLocalSession() as session:
    yield session
+   
+
+password_hash = PasswordHash.recommended()
+
+def hash_password(password_to_hash:str):
+  return password_hash.hash(password=password_to_hash)
+
+def verify_password(password_to_verify):
+  return password_hash.verify(password=password_to_verify,hash=hash_password(password_to_hash=password_to_verify))
+
+
+class UserAlreadyExistError(Exception):
+  pass

@@ -1,6 +1,6 @@
 from pydantic import BaseModel,ConfigDict
 from typing import Optional,TypeVar,Generic
-
+from uuid import UUID
 class UserBase(BaseModel):
   name:str
   email:str
@@ -13,7 +13,7 @@ class UserInDb(UserBase):
   hasshed_password:str
 
 class UserOut(UserBase):
-  id:str
+  id:UUID
   
   model_config = ConfigDict(from_attributes=True)
   
